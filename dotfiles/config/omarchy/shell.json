@@ -48,12 +48,6 @@
           "id": "omarchy.weather"
         },
         {
-          "id": "io.github.hannoammermann.todays-top-3"
-        },
-        {
-          "id": "oliwier.agent-skills-manager"
-        },
-        {
           "id": "jankeesvw.notification-center",
           "keepMinutes": 15
         },
@@ -63,20 +57,11 @@
       ],
       "left": [
         {
-          "id": "omarchy.menu"
-        },
-        {
           "id": "paul5.workspaces",
           "labels": {}
         },
         {
           "id": "crmne.hyprmoncfg"
-        },
-        {
-          "id": "omaplug"
-        },
-        {
-          "id": "ubruckhaus.ai-agents-map"
         }
       ],
       "right": [
@@ -88,9 +73,6 @@
         },
         {
           "id": "jkoestinger.vpn"
-        },
-        {
-          "id": "cgranier.crashdesk"
         },
         {
           "id": "omarchy.agents"
@@ -127,7 +109,7 @@
     "omarchy.notifications"
   ],
   "dock": {
-    "visibility": "hidden"
+    "visibility": "off"
   },
   "idle": {
     "lock": 480,

@@ -55,10 +55,11 @@ o.bind("ALT + SPACE", "Spotlight", "omarchy-shell shell toggle io.github.maajix.
 hl.unbind("SUPER + L")
 o.bind("SUPER + L", "Toggle workspace layout", "$HOME/.local/bin/workspace-layout-toggle-quiet")
 
--- SUPER+SPACE opens Spotlight (was: Omarchy menu); SUPER+M opens the Omarchy menu.
+-- SUPER+SPACE opens Spotlight (was: Omarchy menu).
 hl.unbind("SUPER + SPACE")
 o.bind("SUPER + SPACE", "Spotlight", "omarchy-shell shell toggle io.github.maajix.spotlight '{}'")
-o.bind("SUPER + M", "Omarchy menu", "omarchy-menu toggle")
+-- SUPER+M stays free: no Omarchy menu, no minimize (the dock is off).
+hl.unbind("SUPER + M")
 
 -- Lid close: while docked (external monitor, no immediate lock), shorten the
 -- idle-lock timeout to 60s instead of the normal ~8 min. Lid open restores it.
