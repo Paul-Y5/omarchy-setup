@@ -1,0 +1,32 @@
+diff --git c/designs/DesignBase.qml w/designs/DesignBase.qml
+index 6e81748..1248307 100644
+--- c/designs/DesignBase.qml
++++ w/designs/DesignBase.qml
+@@ -596,4 +596,27 @@ Item {
+         Qt.callLater(base.forcePasswordFocus)
+     }
+   }
++
++  // A forceActiveFocus() made while the surface is inactive (mid-resume, or
++  // while outputs are being reapplied) can be lost, and the field then stays
++  // deaf until a click. Claim it again whenever the surface comes back or the
++  // panel wakes, and keep checking while the field is without focus.
++  readonly property bool surfaceActive: Window.active
++  onSurfaceActiveChanged: {
++    console.log("lock-explorer: surface active=" + surfaceActive
++      + " fieldFocus=" + (inputItem ? inputItem.activeFocus : "none"))
++    if (surfaceActive && inputEnabled) Qt.callLater(forcePasswordFocus)
++  }
++  onScreenAwakeChanged: if (screenAwake && inputEnabled) Qt.callLater(forcePasswordFocus)
++
++  Timer {
++    interval: 1000
++    repeat: true
++    running: base.inputEnabled && base.visible && base.inputItem !== null
++             && base.surfaceActive && !base.inputItem.activeFocus
++    onTriggered: {
++      console.log("lock-explorer: password field without focus; reclaiming")
++      base.forcePasswordFocus()
++    }
++  }
+ }

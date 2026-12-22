@@ -1,0 +1,59 @@
+#!/bin/bash
+# Runs on lid close (switch:on:Lid Switch), replacing the default binding.
+#
+# Chains the stock Omarchy handler first (locks immediately when the laptop
+# is used standalone), then handles the case it deliberately skips: docked/
+# clamshell mode, where the external monitor keeps the session alive. Two
+# layers there, both scoped to this close only and undone on the next open:
+#
+#  1. idle.lock is shortened to SHORT_LOCK_SECONDS, so genuine inactivity
+#     (nobody touching mouse/keyboard) locks fast instead of waiting out the
+#     normal ~8 min. This is the general idle system's own detection.
+#  2. The animated screensaver (which normal idle no longer triggers -- see
+#     shell.json's idle.screensaver) is launched on the spot, right on the
+#     external screens, as an immediate visual signal that the laptop side is
+#     closed. SCREENSAVER_LOCK_SECONDS after that, a watcher locks for real --
+#     unless the screensaver was dismissed (a keypress, its own built-in
+#     escape hatch) in the meantime, which reads as "still here" and skips
+#     the forced lock. If the screensaver can't even launch (ttfx missing,
+#     unsupported terminal), there's nothing to dismiss, so the watcher locks
+#     unconditionally instead of leaving the docked screen exposed.
+omarchy-system-lid-close
+
+SHORT_LOCK_SECONDS=60
+SCREENSAVER_LOCK_SECONDS=90
+STATE_FILE="$HOME/.local/state/lid-idle-lock-original"
+WATCHER_PID_FILE="$HOME/.local/state/lid-screensaver-lock-watcher.pid"
+SHELL_JSON="$HOME/.config/omarchy/shell.json"
+
+if omarchy-hw-laptop-closed && omarchy-hw-external-monitors; then
+  mkdir -p "$(dirname "$STATE_FILE")"
+  if [[ ! -e $STATE_FILE ]]; then
+    jq '.idle.lock // 480' "$SHELL_JSON" > "$STATE_FILE"
+  fi
+  tmp=$(mktemp "$SHELL_JSON.XXXXXX")
+  jq --argjson lock "$SHORT_LOCK_SECONDS" '.idle.lock = $lock' "$SHELL_JSON" > "$tmp" \
+    && mv -f "$tmp" "$SHELL_JSON" || rm -f "$tmp"
+
+  if omarchy-launch-screensaver force >/dev/null 2>&1; then
+    launched=1
+  else
+    launched=0
+  fi
+
+  # A previous close's watcher (e.g. lid closed, opened, closed again fast)
+  # shouldn't linger and fire its own lock later; this close supersedes it.
+  if [[ -s $WATCHER_PID_FILE ]]; then
+    old_pid=$(<"$WATCHER_PID_FILE")
+    [[ $old_pid =~ ^[0-9]+$ ]] && kill "$old_pid" 2>/dev/null
+  fi
+  (
+    sleep "$SCREENSAVER_LOCK_SECONDS"
+    if (( launched == 0 )) || pgrep -f '[o]rg.omarchy.screensaver' >/dev/null; then
+      omarchy-system-lock >/dev/null 2>&1
+    fi
+    rm -f "$WATCHER_PID_FILE"
+  ) &
+  disown
+  echo $! > "$WATCHER_PID_FILE"
+fi

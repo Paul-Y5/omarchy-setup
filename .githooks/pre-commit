@@ -1,0 +1,18 @@
+#!/bin/bash
+# Block secrets and private names from reaching the public repo.
+gitleaks=$(command -v gitleaks || mise which gitleaks 2>/dev/null)
+[[ -n $gitleaks ]] || { echo "gitleaks not found; refusing to commit" >&2; exit 1; }
+"$gitleaks" git --pre-commit --staged --redact --no-banner || exit 1
+
+added=$(git diff --cached -U0 --no-color | grep -E '^\+' | grep -vE '^\+\+\+ ')
+forbidden=$HOME/.config/dots/forbidden
+if [[ -s $forbidden ]] && hits=$(grep -iFf "$forbidden" <<<"$added"); then
+  printf 'Private term in staged changes:\n%s\n' "$hits" >&2
+  exit 1
+fi
+# Private network addresses (10/8, 192.168/16, Tailscale 100.64/10).
+if hits=$(grep -E '\b(10\.[0-9]+|192\.168|100\.(6[4-9]|[7-9][0-9]|1[01][0-9]|12[0-7]))\.[0-9]+\.[0-9]+\b' <<<"$added"); then
+  printf 'Private IP in staged changes:\n%s\n' "$hits" >&2
+  exit 1
+fi
+exit 0

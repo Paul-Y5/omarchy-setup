@@ -1,0 +1,6 @@
+{
+  "boot": "snapshot:motion",
+  "design": "my-shootingstars",
+  "unlock": "fade",
+  "unlockMs": 200
+}

@@ -1,0 +1,7 @@
+#!/bin/bash
+# Record what the update changed and report breakage. Never fails the update.
+dots=$HOME/omarchy-setup/bin/dots
+[[ -x $dots ]] || exit 0
+"$dots" snapshot || true
+"$dots" check --notify || true
+exit 0

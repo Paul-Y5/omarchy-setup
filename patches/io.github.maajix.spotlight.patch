@@ -1,0 +1,13 @@
+diff --git c/Spotlight.qml w/Spotlight.qml
+index a6ad089..cbbcb89 100644
+--- c/Spotlight.qml
++++ w/Spotlight.qml
+@@ -1234,7 +1234,7 @@ Item {
+   function appEntries(q) {
+     var values = []
+     try { values = DesktopEntries.applications.values || [] } catch (e) { return [] }
+-    var hidden = root.appLibrary
++    var hidden = (root.appLibrary && typeof root.appLibrary.isHiddenEntry === "function")
+       ? function(entry) { return root.appLibrary.isHiddenEntry(entry) }
+       : root.appHides
+     return Apps.sortedEntries(values, q, hidden,

@@ -1,0 +1,3 @@
+hyprmoncfg-bin
+jetbrains-toolbox
+snx-rs-headless-bin

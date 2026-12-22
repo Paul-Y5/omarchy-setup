@@ -1,0 +1,10 @@
+
+[settings.upgrade]
+
+[tools]
+gitleaks = "latest"
+node = "26.13.1"
+"npm:prettier" = "latest"
+ruff = "latest"
+shellcheck = "latest"
+shfmt = "latest"

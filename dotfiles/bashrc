@@ -1,0 +1,71 @@
+# Omarchy environment (OMARCHY_PATH + PATH), needed even for non-interactive shells
+[[ -r /usr/share/omarchy/default/bash/env-bootstrap ]] && source /usr/share/omarchy/default/bash/env-bootstrap
+
+# If not running interactively, don't do anything else (leave this above the rc source)
+[[ $- != *i* ]] && return
+
+# ble.sh: inline autosuggestions, syntax highlighting, richer completion.
+# Must load first (attach happens at the end of this file).
+[[ -r ~/.local/share/blesh/ble.sh ]] && source ~/.local/share/blesh/ble.sh --noattach
+
+# All the default Omarchy aliases and functions
+# (don't mess with these directly, just overwrite them here!)
+source "$OMARCHY_PATH/default/bash/rc"
+
+# Add your own exports, aliases, and functions here.
+#
+# Make an alias for invoking commands you use constantly
+# alias p='python'
+alias qgis='QT_QPA_PLATFORM=xcb command qgis'
+
+# Directory shortcuts
+
+# Make a directory and enter it
+mkcd() { mkdir -p -- "$1" && cd -- "$1"; }
+
+# Unity Hub (instalado via Flatpak)
+alias unityhub="flatpak run com.unity.UnityHub"
+
+# Claude Code shortcuts
+alias cl='claude'
+alias clr='claude --resume'
+
+# se: ssh, but injects ~/.serc (aliases/functions) into the remote shell via
+# --rcfile, so e.g. `se ze` behaves like your local shell without leaving
+# any file behind on the remote. https://tiagobarros.xyz/Posts/se
+se() {
+  local b64
+  b64=$(base64 <~/.serc 2>/dev/null | tr -d '\n')
+  ssh -t "$@" "bash -c 'exec bash --rcfile <(echo $b64 | base64 -d) -i'"
+}
+
+# lzd <ssh-host-alias>: lazydocker against a remote Docker daemon over SSH.
+# https://tiagobarros.xyz/Posts/lazydocker-remote-docker-contexts
+lzd() {
+  local host_alias="$1"
+  if [[ -z $host_alias ]]; then
+    echo "usage: lzd <ssh-host-alias>"
+    return 1
+  fi
+  DOCKER_HOST="ssh://$host_alias" lazydocker
+}
+
+# Reuse whatever completion ssh already has (fzf's or plain bash-completion)
+# for se/lzd too -- bash equivalent of the posts' zsh-only `compdef se=ssh`.
+_ssh_comp_fn=$(complete -p ssh 2>/dev/null | grep -oP '(?<=-F )\S+')
+if [[ -n $_ssh_comp_fn ]]; then
+  complete -F "$_ssh_comp_fn" se
+  complete -F "$_ssh_comp_fn" lzd
+fi
+unset _ssh_comp_fn
+
+# atuin: history ranked by frequency/context/directory (Ctrl+R). Loaded after
+# Omarchy's fzf bindings so its Ctrl+R wins; the up arrow is left alone.
+command -v atuin &>/dev/null && eval "$(atuin init bash --disable-up-arrow)"
+
+# ble.sh attach must be the very last thing in this file.
+# Private hosts, projects and aliases (not in the public repo).
+[[ -r ~/.bashrc.local ]] && source ~/.bashrc.local
+[[ ${BLE_VERSION-} ]] && ble-attach
+
+. "$HOME/.var/app/com.unity.UnityHub/data/../bin/env"

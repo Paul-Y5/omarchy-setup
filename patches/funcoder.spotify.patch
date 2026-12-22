@@ -1,0 +1,13 @@
+diff --git c/spotify.py w/spotify.py
+index a449355..394a15d 100755
+--- c/spotify.py
++++ w/spotify.py
+@@ -808,7 +808,7 @@ def write_local_config():
+         'backend = "pulseaudio"\n'
+         "bitrate = 320\n"
+         f'cache_path = "{SPOTIFYD_CACHE}"\n'
+-        "max_cache_size = 1000000000\n"
++        "no_audio_cache = true\n"
+         "initial_volume = 70\n"
+         "volume_normalisation = true\n"
+         "use_mpris = true\n"

@@ -1,0 +1,6 @@
+[Unit]
+Description=Snapshot configs into the private local history
+
+[Service]
+Type=oneshot
+ExecStart=%h/omarchy-setup/bin/dots snapshot

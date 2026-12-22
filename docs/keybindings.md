@@ -1,0 +1,17 @@
+# Keybindings
+
+Only my overrides; everything else is the Omarchy default (`omarchy menu keybindings --print`).
+
+| Keys | Action |
+|---|---|
+| `SUPER + SPACE`, `ALT + SPACE` | Spotlight |
+| `SUPER + B` | Browser |
+| `SUPER + Q` | Close window |
+| `SUPER + N` | Dismiss last notification |
+| `SUPER + M` | Omarchy menu |
+| `SUPER + L` | Toggle workspace layout, no pop-up |
+| `SUPER + SHIFT + L` | Lock screen explorer |
+| `SUPER + SHIFT + M` | Spotify |
+| Lid close / open | Shorter idle lock while docked, then restore |
+
+Source: [`dotfiles/config/hypr/bindings.lua`](../dotfiles/config/hypr/bindings.lua).

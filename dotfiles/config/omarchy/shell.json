@@ -1,0 +1,152 @@
+{
+  "bar": {
+    "background": "none",
+    "layout": {
+      "center": [
+        {
+          "format": "dddd h:mm AP",
+          "formatAlt": "d MMMM 'W'ww yyyy",
+          "id": "omarchy.clock",
+          "verticalFormat": "HH\n—\nmm"
+        }
+      ],
+      "centerBegin": [
+        {
+          "id": "omarchy.indicators"
+        },
+        {
+          "id": "funcoder.spotify"
+        }
+      ],
+      "centerEnd": [
+        {
+          "cities": [
+            {
+              "name": "Lisbon",
+              "zone": "Europe/Lisbon"
+            },
+            {
+              "name": "Dubai",
+              "zone": "Asia/Dubai"
+            },
+            {
+              "name": "Tokyo",
+              "zone": "Asia/Tokyo"
+            },
+            {
+              "name": "Los Angeles",
+              "zone": "America/Los_Angeles"
+            },
+            {
+              "name": "New York",
+              "zone": "America/New_York"
+            }
+          ],
+          "id": "omarchy.elsewhen"
+        },
+        {
+          "id": "omarchy.weather"
+        },
+        {
+          "id": "io.github.hannoammermann.todays-top-3"
+        },
+        {
+          "id": "oliwier.agent-skills-manager"
+        },
+        {
+          "id": "jankeesvw.notification-center",
+          "keepMinutes": 15
+        },
+        {
+          "id": "omarchy.system-update"
+        }
+      ],
+      "left": [
+        {
+          "id": "omarchy.menu"
+        },
+        {
+          "id": "paul5.workspaces",
+          "labels": {}
+        },
+        {
+          "id": "crmne.hyprmoncfg"
+        },
+        {
+          "id": "omaplug"
+        },
+        {
+          "id": "ubruckhaus.ai-agents-map"
+        }
+      ],
+      "right": [
+        {
+          "id": "omarchy.tray"
+        },
+        {
+          "id": "omarchy.keyboard-layout"
+        },
+        {
+          "id": "jkoestinger.vpn"
+        },
+        {
+          "id": "cgranier.crashdesk"
+        },
+        {
+          "id": "omarchy.agents"
+        },
+        {
+          "id": "omarchy.bluetooth"
+        },
+        {
+          "id": "omarchy.network"
+        },
+        {
+          "id": "omarchy.mv7plus"
+        },
+        {
+          "id": "omarchy.audio"
+        },
+        {
+          "id": "omarchy.monitor"
+        },
+        {
+          "id": "omarchy.power"
+        }
+      ],
+      "tray": []
+    },
+    "position": "top"
+  },
+  "cloneSourceRestores": [
+    "io.github.sirjul1337.lock-explorer",
+    "paul5.notifications"
+  ],
+  "disabledPlugins": [
+    "omarchy.lock",
+    "omarchy.notifications"
+  ],
+  "dock": {
+    "visibility": "hidden"
+  },
+  "idle": {
+    "lock": 480,
+    "screensaver": 86400
+  },
+  "plugins": [
+    {
+      "boot": "snapshot:motion",
+      "design": "my-shootingstars",
+      "id": "io.github.sirjul1337.lock-explorer",
+      "unlock": "fade",
+      "unlockMs": 200
+    },
+    {
+      "id": "io.github.maajix.spotlight"
+    },
+    {
+      "id": "paul5.notifications"
+    }
+  ],
+  "version": 1
+}

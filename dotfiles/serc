@@ -1,0 +1,10 @@
+# Injected into the remote shell by `se` (see ~/.bashrc) -- NOT sourced
+# locally. Keep the two lines below first so the remote's own normal shell
+# behavior (PATH, prompt, etc.) still loads before your overrides.
+source /etc/profile
+source ~/.bashrc 2>/dev/null
+
+# Add whatever you want available on every box you `se` into below.
+# Examples:
+alias ll='ls -lah'
+mkcd() { mkdir -p -- "$1" && cd -- "$1"; }

@@ -1,0 +1,6 @@
+# Extra paths tracked only by the local history (never copied into this repo).
+.bashrc.local
+.config/git/config
+.config/hypr/hyprmoncfg-monitors.lua
+.config/hyprmoncfg
+.config/dots/forbidden

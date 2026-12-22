@@ -1,0 +1,6 @@
+#!/bin/bash
+# Check the new session once the shell has had time to load. Never blocks boot.
+dots=$HOME/omarchy-setup/bin/dots
+[[ -x $dots ]] || exit 0
+setsid -f bash -c 'sleep 45; "$1" check --notify' _ "$dots" >/dev/null 2>&1
+exit 0

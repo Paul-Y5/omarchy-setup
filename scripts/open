@@ -1,0 +1,11 @@
+#!/usr/bin/env bash
+# open: pick an app by file extension. Add new formats as extra case lines.
+file="$1"
+
+case "${file,,}" in
+  *.pdf)                      setsid -f evince "$file" ;;
+  *.jpg|*.jpeg|*.png|*.gif|*.webp) setsid -f imv "$file" ;;
+  *.mp4|*.mkv|*.webm|*.mp3)   setsid -f mpv "$file" ;;
+  *.md|*.txt)                 nvim "$file" ;;
+  *)                          setsid -f xdg-open "$file" ;;
+esac

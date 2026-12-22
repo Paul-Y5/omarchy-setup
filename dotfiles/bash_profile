@@ -1,0 +1,7 @@
+#
+# ~/.bash_profile
+#
+
+[[ -f ~/.bashrc ]] && . ~/.bashrc
+
+. "$HOME/.var/app/com.unity.UnityHub/data/../bin/env"

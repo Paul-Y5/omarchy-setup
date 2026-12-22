@@ -1,0 +1,296 @@
+#!/usr/bin/env bash
+# Copy-based dotfile manager (dotfiles/ and scripts/ in the repo) for this Omarchy setup. No symlinks.
+set -euo pipefail
+
+REPO=$(dirname "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")")
+STATE=${XDG_STATE_HOME:-$HOME/.local/state}/dots
+HISTORY=${XDG_DATA_HOME:-$HOME/.local/share}/dots-history.git
+PLUGINS=$HOME/.config/omarchy/plugins
+OMARCHY=${OMARCHY_PATH:-/usr/share/omarchy}
+mkdir -p "$STATE"
+
+usage() {
+  cat <<EOF
+Usage: dots <command>
+  save              Copy live configs, package lists and plugin state into the repo
+  diff              Show how the live system differs from the repo
+  apply [--home D]  Copy repo configs onto the system (backs up what it replaces)
+  snapshot          Commit current configs to the private local history
+  log               Show the private local history
+  check [--notify]  Look for breakage after an update
+  accept            Accept current clone sources and keybindings as the new baseline
+  update            snapshot, omarchy update, snapshot, check
+EOF
+}
+
+# Files (relative to $HOME) matched by a list file, honouring its ! excludes.
+list_files() {
+  local list=$1 line path pattern
+  local -a includes=() excludes=()
+  while IFS= read -r line; do
+    case $line in
+      '' | '#'*) ;;
+      '!'*) excludes+=("${line:1}") ;;
+      *) includes+=("$line") ;;
+    esac
+  done <"$list"
+
+  for path in "${includes[@]}"; do
+    [[ -e $HOME/$path ]] || continue
+    (cd "$HOME" && find "$path" -name .git -prune -o \( -type f -o -type l \) -print)
+  done | while IFS= read -r path; do
+    for pattern in "${excludes[@]}"; do
+      # shellcheck disable=SC2053 # glob match is intended
+      [[ $path == $pattern || ${path##*/} == $pattern ]] && continue 2
+    done
+    printf '%s\n' "$path"
+  done
+}
+
+# Symlinks compare by target, so a relative link is not followed inside the repo.
+same() {
+  if [[ -L $1 || -L $2 ]]; then
+    [[ -L $1 && -L $2 && $(readlink "$1") == "$(readlink "$2")" ]]
+  else
+    cmp -s "$1" "$2"
+  fi
+}
+
+# Where a $HOME-relative path lives in the repo, and back.
+repo_path() {
+  case $1 in
+    .config/*) printf 'dotfiles/config/%s\n' "${1#.config/}" ;;
+    .local/bin/*) printf 'scripts/%s\n' "${1#.local/bin/}" ;;
+    *) printf 'dotfiles/%s\n' "${1#.}" ;;
+  esac
+}
+
+live_path() {
+  case $1 in
+    dotfiles/config/*) printf '.config/%s\n' "${1#dotfiles/config/}" ;;
+    scripts/*) printf '.local/bin/%s\n' "${1#scripts/}" ;;
+    *) printf '.%s\n' "${1#dotfiles/}" ;;
+  esac
+}
+
+repo_files() {
+  local -a dirs=()
+  local dir
+  for dir in dotfiles scripts; do
+    [[ -d $REPO/$dir ]] && dirs+=("$dir")
+  done
+  ((${#dirs[@]} == 0)) || (cd "$REPO" && find "${dirs[@]}" \( -type f -o -type l \) -print)
+}
+
+third_party_plugins() {
+  local dir
+  for dir in "$PLUGINS"/*/; do
+    [[ -f $dir/manifest.json ]] && printf '%s\n' "${dir%/}"
+  done
+}
+
+plugin_lock() {
+  local dir
+  for dir in $(third_party_plugins); do
+    [[ -d $dir/.git ]] || continue
+    printf '%s %s %s\n' "${dir##*/}" "$(git -C "$dir" remote get-url origin)" "$(git -C "$dir" rev-parse HEAD)"
+  done
+}
+
+cmd_save() {
+  local file dir original target
+  rm -rf "${REPO:?}/dotfiles" "${REPO:?}/scripts"
+  mkdir -p "$REPO/packages" "$REPO/patches"
+  while IFS= read -r file; do
+    target=$REPO/$(repo_path "$file")
+    mkdir -p "${target%/*}"
+    cp -a "$HOME/$file" "$target"
+  done < <(list_files "$REPO/manifest.txt")
+
+  # lid-close-short-lock lowers idle.lock while docked; keep the real value.
+  original=$HOME/.local/state/lid-idle-lock-original
+  file=$REPO/dotfiles/config/omarchy/shell.json
+  if [[ -s $original && -f $file ]]; then
+    jq --argjson lock "$(<"$original")" '.idle.lock = $lock' "$file" >"$file.tmp" && mv "$file.tmp" "$file"
+  fi
+
+  pacman -Qqen >"$REPO/packages/pacman.txt"
+  pacman -Qqem >"$REPO/packages/yay.txt"
+  flatpak list --app --columns=application >"$REPO/packages/flatpak.txt" 2>/dev/null || true
+
+  plugin_lock >"$REPO/plugins.lock"
+  rm -f "$REPO/patches"/*.patch
+  for dir in $(third_party_plugins); do
+    [[ -d $dir/.git ]] || continue
+    git -C "$dir" diff --quiet HEAD || git -C "$dir" diff HEAD >"$REPO/patches/${dir##*/}.patch"
+  done
+  git -C "$REPO" status --short
+}
+
+cmd_diff() {
+  local file stored changed=0
+  while IFS= read -r file; do
+    stored=$(repo_path "$file")
+    if [[ ! -e $REPO/$stored && ! -L $REPO/$stored ]]; then
+      echo "new (not in repo): $file"
+      changed=1
+    elif ! same "$HOME/$file" "$REPO/$stored"; then
+      diff -u --label "repo/$file" --label "live/$file" "$REPO/$stored" "$HOME/$file" || true
+      changed=1
+    fi
+  done < <(list_files "$REPO/manifest.txt")
+  while IFS= read -r stored; do
+    file=$(live_path "$stored")
+    [[ -e $HOME/$file || -L $HOME/$file ]] || { echo "missing on system: $file"; changed=1; }
+  done < <(repo_files)
+  ((changed)) || echo "No differences."
+}
+
+cmd_apply() {
+  local target=$HOME stored file backup
+  [[ ${1:-} == --home ]] && target=${2:?--home needs a directory}
+  backup=$STATE/backup-$(date +%Y%m%d-%H%M%S)
+  while IFS= read -r stored; do
+    file=$(live_path "$stored")
+    if [[ -e $target/$file || -L $target/$file ]]; then
+      same "$REPO/$stored" "$target/$file" && continue
+      mkdir -p "$backup/$(dirname "$file")"
+      cp -a "$target/$file" "$backup/$file"
+    fi
+    mkdir -p "$target/$(dirname "$file")"
+    cp -a --remove-destination "$REPO/$stored" "$target/$file"
+    echo "applied: $file"
+  done < <(repo_files)
+  [[ ! -d $backup ]] || echo "Replaced files saved in $backup"
+}
+
+history_git() { git --git-dir="$HISTORY" --work-tree="$HOME" "$@"; }
+
+cmd_snapshot() {
+  if [[ ! -d $HISTORY ]]; then
+    git init --quiet --bare "$HISTORY"
+    git --git-dir="$HISTORY" config core.bare false
+    git --git-dir="$HISTORY" config user.name dots
+    git --git-dir="$HISTORY" config user.email dots@localhost
+    git --git-dir="$HISTORY" config status.showUntrackedFiles no
+    chmod 700 "$HISTORY"
+  fi
+  # Rebuild the index from the lists so deletions and excludes are reflected.
+  history_git rm -r --quiet --cached --ignore-unmatch . >/dev/null
+  { list_files "$REPO/manifest.txt"; list_files "$REPO/private.txt"; echo; } | sed '/^$/d' |
+    (cd "$HOME" && history_git add -f --pathspec-from-file=-)
+  plugin_lock >"$STATE/plugins.lock"
+  history_git add -f "$STATE/plugins.lock"
+  history_git diff --cached --quiet || history_git commit --quiet -m "chore(dots): snapshot"
+}
+
+# Directory or files of the first-party plugin a clone was made from.
+source_hash() {
+  local manifest=$1 base=${1##*/}
+  if [[ $base == manifest.json ]]; then
+    find "${manifest%/*}" -type f -print0
+  else
+    find "${manifest%/*}" -type f -name "${base%.manifest.json}.*" -print0
+  fi | sort -z | xargs -0 sha256sum | sha256sum | cut -d' ' -f1
+}
+
+clone_sources() {
+  local dir id manifest
+  for dir in $(third_party_plugins); do
+    id=$(jq -r '.omarchy.clonedFrom // empty' "$dir/manifest.json")
+    [[ -n $id ]] || continue
+    manifest=$(find "$OMARCHY/shell" -name '*manifest.json' -exec jq -r --arg id "$id" 'select(.id == $id) | input_filename' {} + | head -1)
+    if [[ -z $manifest ]]; then
+      echo "${dir##*/} $id missing - -"
+    else
+      echo "${dir##*/} $id $(source_hash "$manifest") $(jq -r .version "$manifest") $(jq -r .version "$dir/manifest.json")"
+    fi
+  done
+}
+
+key_duplicates() {
+  hyprctl binds -j | jq -r '
+    group_by([.modmask, .key, .keycode, .submap, .release, .locked, .mouse, .longPress])[]
+    | select(length > 1)
+    | "mod=\(.[0].modmask) key=\(.[0].key) code=\(.[0].keycode) submap=\(.[0].submap): " + ([.[].description] | join(" + "))'
+}
+
+cmd_accept() {
+  clone_sources >"$STATE/clones"
+  key_duplicates >"$STATE/duplicates"
+  echo "Baseline saved."
+}
+
+cmd_check() {
+  local -a problems=()
+  local out dir id commit head clone source hash upstream mine known registry
+
+  out=$(hyprctl configerrors 2>/dev/null | sed '/^\s*$/d')
+  [[ -z $out || $out == "no errors" ]] || problems+=("Hyprland config errors: $out")
+
+  for dir in $(third_party_plugins); do
+    out=$(omarchy plugin validate "$dir" 2>&1) || problems+=("Invalid plugin ${dir##*/}: $(tail -1 <<<"$out")")
+  done
+
+  [[ -f $STATE/clones && -f $STATE/duplicates ]] || cmd_accept >/dev/null
+  while read -r clone source hash upstream mine; do
+    [[ $hash == missing ]] && { problems+=("$clone: source $source no longer exists"); continue; }
+    ((${mine%%.*} >= ${upstream%%.*})) || problems+=("$clone is at $mine but $source is now $upstream")
+    known=$(awk -v c="$clone" '$1 == c {print $3}' "$STATE/clones")
+    [[ -z $known || $known == "$hash" ]] || problems+=("$source changed upstream; review $clone, then: dots accept")
+  done < <(clone_sources)
+
+  while IFS= read -r out; do
+    [[ -z $out ]] || grep -qxF -- "$out" "$STATE/duplicates" || problems+=("New duplicate keybinding: $out")
+  done < <(key_duplicates)
+
+  if git -C "$REPO" rev-parse --quiet --verify HEAD:plugins.lock >/dev/null 2>&1; then
+    while read -r id _ commit; do
+      [[ -d $PLUGINS/$id/.git ]] || continue
+      head=$(git -C "$PLUGINS/$id" rev-parse HEAD)
+      [[ $head == "$commit" ]] || problems+=("$id moved from pinned ${commit:0:7} to ${head:0:7}")
+    done < <(git -C "$REPO" show HEAD:plugins.lock)
+  fi
+
+  if registry=$(curl -fsSL --max-time 30 https://raw.githubusercontent.com/omacom/omarchy-plugin-marketplace/main/registry.json 2>/dev/null); then
+    for dir in $(third_party_plugins); do
+      jq -e --arg id "${dir##*/}" '.retiredPluginIds | index($id)' >/dev/null <<<"$registry" &&
+        problems+=("${dir##*/} was removed from the plugin marketplace")
+    done
+  fi
+
+  out=$(journalctl --user -b --no-pager -o cat 2>/dev/null |
+    grep -E 'is not a type|is not installed|Type [^ ]+ unavailable|Failed to load (component|plugin)|TypeError.*plugins/' |
+    sort -u | head -5) || true
+  [[ -z $out ]] || problems+=("Shell QML errors this boot: $out")
+
+  if ((${#problems[@]} == 0)); then
+    echo "dots check: OK"
+    return 0
+  fi
+  printf -- '- %s\n' "${problems[@]}" | tee "$STATE/last-check"
+  if [[ ${1:-} == --notify ]]; then
+    omarchy-notification-send -u critical "Setup check: ${#problems[@]} problem(s)" "Run: dots check" || true
+  fi
+  return 1
+}
+
+cmd_update() {
+  cmd_snapshot
+  omarchy update "$@"
+  cmd_snapshot
+  history_git log -1 --stat --oneline
+  cmd_check || true
+}
+
+case ${1:-} in
+  save) cmd_save ;;
+  diff) cmd_diff ;;
+  apply) shift; cmd_apply "$@" ;;
+  snapshot) cmd_snapshot ;;
+  log) shift; history_git log --stat "$@" ;;
+  check) shift; cmd_check "$@" ;;
+  accept) cmd_accept ;;
+  update) shift; cmd_update "$@" ;;
+  *) usage; exit 1 ;;
+esac

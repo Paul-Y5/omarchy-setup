@@ -1,0 +1,31 @@
+#!/bin/bash
+# Runs on lid open (switch:off:Lid Switch), replacing the default binding.
+#
+# Chains the stock Omarchy monitor reconciliation, then undoes what
+# lid-close-short-lock set up (docked lid-close case): restores idle.lock,
+# cancels the pending forced-lock watcher (reopening the lid means you're
+# back, so the countdown it was running no longer applies), and dismisses
+# the screensaver if it's still up. A no-op on every other lid-open, since
+# the state file only exists after that shortening.
+omarchy-hyprland-monitor-clamshell
+
+STATE_FILE="$HOME/.local/state/lid-idle-lock-original"
+WATCHER_PID_FILE="$HOME/.local/state/lid-screensaver-lock-watcher.pid"
+SHELL_JSON="$HOME/.config/omarchy/shell.json"
+
+if [[ -s $WATCHER_PID_FILE ]]; then
+  pid=$(<"$WATCHER_PID_FILE")
+  [[ $pid =~ ^[0-9]+$ ]] && kill "$pid" 2>/dev/null
+  rm -f "$WATCHER_PID_FILE"
+fi
+pkill -f '[o]rg.omarchy.screensaver' 2>/dev/null
+
+if [[ -e $STATE_FILE ]]; then
+  original=$(<"$STATE_FILE")
+  if [[ $original =~ ^[0-9]+$ ]]; then
+    tmp=$(mktemp "$SHELL_JSON.XXXXXX")
+    jq --argjson lock "$original" '.idle.lock = $lock' "$SHELL_JSON" > "$tmp" \
+      && mv -f "$tmp" "$SHELL_JSON" || rm -f "$tmp"
+  fi
+  rm -f "$STATE_FILE"
+fi

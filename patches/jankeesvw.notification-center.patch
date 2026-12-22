@@ -1,0 +1,128 @@
+diff --git c/Panel.qml w/Panel.qml
+index de0f005..ce90616 100644
+--- c/Panel.qml
++++ w/Panel.qml
+@@ -43,6 +43,10 @@ Panel {
+   readonly property int listHeight: setting("listHeight", 0)
+   readonly property string badge: setting("badge", "Dot")
+   readonly property int keepDays: setting("keepDays", 30)
++  // 0 = unset, defer to keepDays. Not exposed in the settings schema (whole
++  // days is the supported UI); set directly in shell.json for a sub-day
++  // window such as "clear after 15 minutes".
++  readonly property int keepMinutes: setting("keepMinutes", 0)
+   readonly property int maxItems: setting("maxItems", 1000)
+   readonly property string clickAction: setting("clickAction", "Auto")
+   readonly property bool showBody: setting("showBody", true)
+@@ -94,6 +98,7 @@ Panel {
+   function pushSettings() {
+     if (!store) return
+     store.keepDays = keepDays
++    store.keepMinutes = keepMinutes
+     store.maxItems = maxItems
+     store.showPreview = showPreview
+   }
+@@ -392,6 +397,7 @@ Panel {
+     // depending on how many widgets were to its left would be a notification
+     // center you have to look for.
+     anchorItem: rightAnchor
++    centerOnBar: true
+     bar: root.bar
+     owner: root
+     open: root.opened
+@@ -635,7 +641,9 @@ Panel {
+           topPadding: Style.space(2)
+           text: root.entries.length === 1
+             ? "1 notification kept"
+-            : root.entries.length + " notifications kept \u00b7 " + root.keepDays + " days"
++            : root.entries.length + " notifications kept \u00b7 " + (root.keepMinutes > 0
++                ? root.keepMinutes + " min"
++                : root.keepDays + " days")
+           font.family: root.fontFamily
+           font.pixelSize: Style.font.caption
+           color: root.foreground
+diff --git c/Service.qml w/Service.qml
+index c75ecdf..99c0564 100644
+--- c/Service.qml
++++ w/Service.qml
+@@ -22,6 +22,9 @@ Item {
+   property string omarchyPath: ""
+ 
+   property int keepDays: 30
++  // 0 = unset, defer to keepDays. Set to override with a sub-day retention
++  // window (e.g. 15 minutes), which keepDays can't express.
++  property int keepMinutes: 0
+   property int maxItems: 1000
+   property bool showPreview: true
+   property int pageSize: 500
+@@ -46,6 +49,7 @@ Item {
+ 
+   readonly property var storeEnvironment: ({
+     "NC_KEEP_DAYS": String(root.keepDays),
++    "NC_KEEP_MINUTES": String(root.keepMinutes),
+     "NC_MAX_ITEMS": String(root.maxItems),
+     "NC_PREVIEWS": root.showPreview ? "1" : "0"
+   })
+@@ -145,6 +149,27 @@ Item {
+     onTriggered: root.load()
+   }
+ 
++  // A day/count ceiling only gets crossed by something new arriving, so
++  // `prune` piggybacks on ingest for those. A keepMinutes window can be
++  // crossed with the archive untouched, so it needs its own clock: this
++  // fires `prune` on an interval, and reloads the list right after so an
++  // entry that just aged out drops from the panel without waiting for the
++  // next notification to trigger a reload.
++  Timer {
++    id: minutesPruneTimer
++    interval: 60000
++    running: root.keepMinutes > 0
++    repeat: true
++    onTriggered: pruneProc.running = true
++  }
++
++  Process {
++    id: pruneProc
++    command: root.storeCommand(["prune"])
++    environment: root.storeEnvironment
++    onExited: root.load()
++  }
++
+   Process {
+     id: listProc
+     environment: root.storeEnvironment
+diff --git c/bin/notification-center w/bin/notification-center
+index 057fbd9..97ceb27 100755
+--- c/bin/notification-center
++++ w/bin/notification-center
+@@ -46,6 +46,10 @@ cleared_at_file="$store/cleared_at"
+ # quiet week is a shorter list than 1000 notifications, and 1000 notifications
+ # of a loud day is a shorter list than 30 days.
+ keep_days=${NC_KEEP_DAYS:-30}
++# A finer-grained override for retention windows shorter than a day (e.g. "15
++# minutes"), which keep_days can't express since it's whole-day bash integer
++# arithmetic. 0 means "not set" and keep_days applies instead.
++keep_minutes=${NC_KEEP_MINUTES:-0}
+ max_items=${NC_MAX_ITEMS:-1000}
+ # Whether to keep a copy of the picture a notification points at. Off is the
+ # setting for anyone who would rather the archive held words only, and it means
+@@ -307,11 +311,17 @@ sync_all() {
+ # ---------------------------------------------------------------- trimming
+ 
+ # Drop what is past either ceiling, and take the images of dropped entries with
+-# them. Runs after an ingest rather than on a timer: the only thing that can
+-# push the archive over a limit is something being added to it.
++# them. Normally runs after an ingest, since that's the only thing that can
++# push the archive over the day/count ceilings; a sub-day keep_minutes window
++# can be crossed with nothing new arriving, so Service.qml also calls `prune`
++# on its own timer when keep_minutes is set.
+ prune() {
+   local cutoff kept dropped
+-  cutoff=$(( $(now_ms) - keep_days * 86400000 ))
++  if (( keep_minutes > 0 )); then
++    cutoff=$(( $(now_ms) - keep_minutes * 60000 ))
++  else
++    cutoff=$(( $(now_ms) - keep_days * 86400000 ))
++  fi
+ 
+   if [[ -s $cleared_at_file ]]; then
+     local cleared_at
