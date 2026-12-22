@@ -1,0 +1,39 @@
+#!/usr/bin/env bash
+# p [dir]: pick a project, open it in VS Code and in a herdr workspace running claude.
+# P_SESSION, P_EDITOR and P_AGENT override the herdr session, editor and agent.
+set -euo pipefail
+
+hd() { herdr ${P_SESSION:+--session "$P_SESSION"} "$@"; }
+
+dir=${1:-}
+if [[ -z $dir ]]; then
+  choice=$(find "$HOME/Projects" "$HOME/Work" "$HOME/omarchy-setup" -maxdepth 5 \
+    \( -name node_modules -o -name Library \) -prune -o -name .git -prune -printf '%h\n' 2>/dev/null |
+    sort | sed "s|^$HOME/||" | fzf --prompt='project> ') || exit 0
+  dir=$HOME/$choice
+fi
+dir=$(realpath -e "$dir")
+label=${dir##*/}
+
+if ! hd workspace list >/dev/null 2>&1; then
+  setsid -f herdr ${P_SESSION:+--session "$P_SESSION"} server >/dev/null 2>&1 </dev/null
+  for _ in {1..50}; do
+    hd workspace list >/dev/null 2>&1 && break
+    sleep 0.1
+  done
+fi
+
+id=$(hd workspace list | jq -r --arg l "$label" 'first(.result.workspaces[] | select(.label == $l) | .workspace_id) // empty')
+if [[ -n $id ]]; then
+  hd workspace focus "$id" >/dev/null
+else
+  pane=$(hd workspace create --cwd "$dir" --label "$label" --focus | jq -r '.result.root_pane.pane_id')
+  hd pane run "$pane" "${P_AGENT:-claude}" >/dev/null
+fi
+
+"${P_EDITOR:-code}" "$dir" >/dev/null 2>&1 || echo "p: editor failed" >&2
+
+# Inside herdr the focus above is enough; otherwise attach to it.
+if [[ -z ${HERDR_ENV:-} ]]; then
+  exec herdr ${P_SESSION:+--session "$P_SESSION"}
+fi

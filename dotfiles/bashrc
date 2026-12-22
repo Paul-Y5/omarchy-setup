@@ -64,6 +64,8 @@ unset _ssh_comp_fn
 command -v atuin &>/dev/null && eval "$(atuin init bash --disable-up-arrow)"
 
 # ble.sh attach must be the very last thing in this file.
+# Per-project environment (.envrc), loaded on cd.
+command -v direnv &>/dev/null && eval "$(direnv hook bash)"
 # Private hosts, projects and aliases (not in the public repo).
 [[ -r ~/.bashrc.local ]] && source ~/.bashrc.local
 [[ ${BLE_VERSION-} ]] && ble-attach

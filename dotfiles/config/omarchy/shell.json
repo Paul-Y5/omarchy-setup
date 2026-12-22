@@ -1,6 +1,6 @@
 {
   "bar": {
-    "background": "none",
+    "background": "glassy",
     "layout": {
       "center": [
         {
@@ -48,6 +48,9 @@
           "id": "omarchy.weather"
         },
         {
+          "id": "io.github.alexinslc.calendar-agenda"
+        },
+        {
           "id": "jankeesvw.notification-center",
           "keepMinutes": 15
         },
@@ -59,23 +62,11 @@
         {
           "id": "paul5.workspaces",
           "labels": {}
-        },
-        {
-          "id": "crmne.hyprmoncfg"
         }
       ],
       "right": [
         {
           "id": "omarchy.tray"
-        },
-        {
-          "id": "io.github.majkelll.omarchy-docker"
-        },
-        {
-          "id": "fabuseless.ssh-tunnel-manager"
-        },
-        {
-          "id": "io.github.alexinslc.calendar-agenda"
         },
         {
           "id": "viniciusfnery.github-inbox"
@@ -108,7 +99,17 @@
           "id": "omarchy.power"
         }
       ],
-      "tray": []
+      "tray": [
+        {
+          "id": "io.github.majkelll.omarchy-docker"
+        },
+        {
+          "id": "fabuseless.ssh-tunnel-manager"
+        },
+        {
+          "id": "crmne.hyprmoncfg"
+        }
+      ]
     },
     "position": "top"
   },

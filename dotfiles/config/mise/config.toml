@@ -2,6 +2,7 @@
 [settings.upgrade]
 
 [tools]
+direnv = "latest"
 gitleaks = "latest"
 node = "26.13.1"
 "npm:prettier" = "latest"

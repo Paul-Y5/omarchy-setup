@@ -6,6 +6,8 @@ Only my overrides; everything else is the Omarchy default (`omarchy menu keybind
 |---|---|
 | `SUPER + SPACE`, `ALT + SPACE` | Spotlight |
 | `SUPER + B` | Browser |
+| `SUPER + P` | Open a project (VS Code + herdr + claude) |
+| `SUPER + CTRL + M` | Hide window from screen share |
 | `SUPER + Q` | Close window |
 | `SUPER + N` | Dismiss last notification |
 | `SUPER + M` | Unbound (no menu, no minimize) |

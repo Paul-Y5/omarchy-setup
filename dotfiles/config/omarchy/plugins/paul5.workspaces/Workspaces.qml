@@ -96,17 +96,29 @@ BarWidget {
         readonly property bool occupied: workspace !== null && workspace.toplevels.values.length > 0
         readonly property bool focused: Hyprland.focusedWorkspace !== null && Hyprland.focusedWorkspace.id === modelData
         readonly property string label: root.workspaceLabel(modelData)
-        readonly property string number: focused ? "\uDB85\uDCFB" : (modelData === 10 ? "0" : String(modelData))
 
         bar: root.bar
-        text: label !== "" ? number + " " + label : number
-        tooltipText: label
+        // A dot per workspace; the focused one stretches into a pill.
+        text: label
+        hasVisualContent: true
+        tooltipText: label !== "" ? label : String(modelData)
         opacity: occupied || focused ? 1 : 0.5
         horizontalMargin: 6
         verticalPadding: 6
-        fixedWidth: root.vertical ? root.barSize : (label !== "" ? -1 : Style.space(20))
+        fixedWidth: root.vertical ? root.barSize : (label !== "" ? -1 : Style.space(focused ? 22 : 14))
         fixedHeight: root.barSize
         onPressed: function() { root.focusWorkspace(modelData) }
+
+        Rectangle {
+          visible: parent.label === ""
+          anchors.centerIn: parent
+          width: Style.space(parent.focused ? 16 : 6)
+          height: Style.space(6)
+          radius: height / 2
+          color: parent.foreground
+
+          Behavior on width { NumberAnimation { duration: 150; easing.type: Easing.OutCubic } }
+        }
       }
     }
 

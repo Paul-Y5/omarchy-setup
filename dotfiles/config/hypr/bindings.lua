@@ -67,3 +67,9 @@ hl.unbind("switch:on:Lid Switch")
 hl.unbind("switch:off:Lid Switch")
 o.bind("switch:on:Lid Switch", "Lock (short timeout when docked)", "$HOME/.local/bin/lid-close-short-lock", { locked = true })
 o.bind("switch:off:Lid Switch", "Restore lock timeout", "$HOME/.local/bin/lid-open-restore-lock", { locked = true })
+
+-- Hide the focused window from screen sharing and screenshots (drawn black there).
+o.bind("SUPER + CTRL + M", "Hide window from screen share", "hyprctl dispatch 'hl.dsp.window.set_prop({ prop = \"no_screen_share\", value = \"toggle\" })' && omarchy-notification-send \"Screen share\" \"Window visibility toggled\" -t 2000")
+
+-- Pick a project and open it in VS Code and herdr.
+o.bind("SUPER + P", "Open project", "omarchy-launch-tui $HOME/.local/bin/p")
